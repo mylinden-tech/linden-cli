@@ -1,6 +1,6 @@
 module github.com/mylinden-tech/linden-cli
 
-go 1.26.11
+go 1.26.12
 
 require (
 	charm.land/bubbletea/v2 v2.2.0
