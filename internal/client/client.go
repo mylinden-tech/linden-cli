@@ -53,7 +53,14 @@ type Account struct {
 	UpdatedAt             string  `json:"updated_at,omitempty"`
 	CreatedBy             any     `json:"created_by,omitempty"`
 	Memberships           any     `json:"memberships,omitempty"`
+	// Access says how the user belongs to the family: owner, collaborator or
+	// legacy (linden-api#829). Empty on responses other than GET /accounts.
+	Access string `json:"access,omitempty"`
 }
+
+// AccessLegacy marks a family that named the user as their legacy contact.
+// The user can't open its account while the account holder is alive.
+const AccessLegacy = "legacy"
 
 // Person represents a person within an account.
 type Person struct {
@@ -128,7 +135,9 @@ type RelationshipType struct {
 
 // --- Account methods ---
 
-// ListAccounts returns all accounts for the current user.
+// ListAccounts returns the accounts the current user can open. GET /accounts
+// also lists the families that named the user as legacy contact
+// (linden-api#829); those can't be opened, so they are left out.
 func (c *Client) ListAccounts(ctx context.Context) ([]Account, error) {
 	var resp struct {
 		Items []Account `json:"items"`
@@ -136,7 +145,13 @@ func (c *Client) ListAccounts(ctx context.Context) ([]Account, error) {
 	if err := c.get(ctx, "/accounts", &resp); err != nil {
 		return nil, err
 	}
-	return resp.Items, nil
+	accounts := make([]Account, 0, len(resp.Items))
+	for _, account := range resp.Items {
+		if account.Access != AccessLegacy {
+			accounts = append(accounts, account)
+		}
+	}
+	return accounts, nil
 }
 
 // --- Person methods ---

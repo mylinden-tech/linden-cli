@@ -56,3 +56,31 @@ func TestGetAccountStats(t *testing.T) {
 		t.Fatalf("stats = %#v", stats)
 	}
 }
+
+func TestListAccountsLeavesOutFamiliesThatNamedTheUser(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/accounts" {
+			t.Errorf("request = %s %s, want GET /accounts", r.Method, r.URL.Path)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"items": []map[string]any{
+				{"id": "own", "name": "Rivers", "access": "owner"},
+				{"id": "named", "name": "Pérez", "access": "legacy",
+					"legacy": map[string]any{"owner": nil, "named_at": "2026-11-02T10:00:00Z"}},
+				{"id": "shared", "name": "Garcías", "access": "collaborator"},
+			},
+			"total": 3,
+		})
+	}))
+	defer srv.Close()
+
+	accounts, err := New(srv.URL, staticToken("t")).ListAccounts(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(accounts) != 2 || accounts[0].ID != "own" || accounts[1].ID != "shared" {
+		t.Fatalf("accounts = %+v", accounts)
+	}
+}
